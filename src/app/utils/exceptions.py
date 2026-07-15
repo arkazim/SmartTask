@@ -20,3 +20,18 @@ class PermissionDeniedError(AppException):
 class ValidationError(AppException):
     def __init__(self, message: str = "Invalid input"):
         super().__init__(message, status_code=422)
+
+
+class ConflictError(AppException):
+    def __init__(self, message: str = "Resource already exists"):
+        super().__init__(message, status_code=409)
+
+
+class AuthenticationError(AppException):
+    def __init__(self, message: str = "Authentication failed"):
+        super().__init__(message, status_code=401)
+
+
+class InvalidOTPError(AppException):
+    def __init__(self, message: str = "Invalid or expired OTP"):
+        super().__init__(message, status_code=400)
