@@ -5,14 +5,28 @@ class RegisterResponse(BaseModel):
     message: str
     email: EmailStr
 
-
 class OTPVerifyRequest(BaseModel):
     email: EmailStr
     code: str = Field(..., min_length=4, max_length=8)
-
 
 class MessageResponse(BaseModel):
     message: str
 
 class ResendOTPRequest(BaseModel):
     email: EmailStr
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class LoginOTPVerifyRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(..., min_length=4, max_length=8)
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
