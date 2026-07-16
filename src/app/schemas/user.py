@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from app.models.enums import UserRole, UserStatus
+from app.models.enums import UserRole, UserStatus, ProfileVisibility
 
 
 class UserCreate(BaseModel):
@@ -30,5 +30,38 @@ class UserRead(BaseModel):
     status: UserStatus
     is_email_verified: bool
     created_at: datetime
+    profile_visibility: ProfileVisibility
 
     model_config = {"from_attributes": True}
+
+
+class UpdateNameRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+
+
+class UpdateEmailRequest(BaseModel):
+    new_email: EmailStr
+    password: str
+
+class UpdateRoleRequest(BaseModel):
+    role: UserRole
+
+
+class UpdateStatusRequest(BaseModel):
+    status: UserStatus
+
+
+class PaginatedUsers(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    items: list[UserRead]
+
+
+class BootstrapAdminRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(..., min_length=8, max_length=128)
+
+class UpdatePrivacyRequest(BaseModel):
+    profile_visibility: ProfileVisibility

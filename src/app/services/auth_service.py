@@ -12,7 +12,6 @@ from app.utils.jwt_handler import JWTHandler, jwt_handler
 from app.models.enums import UserStatus, OTPPurpose
 from app.schemas.auth import TokenResponse
 from app.services.audit_service import AuditService
-from app.constants import AuditActions
 
 
 class AuthService:
@@ -115,26 +114,3 @@ class AuthService:
         token_record = await self._token_service.verify_refresh_token(raw_refresh_token)
         if token_record:
             await self._token_service.revoke_refresh_token(token_record)
-
-    async def forgot_password(self, email: str) -> None:
-        user = await self._user_service.get_by_email(email)
-        if not user:
-            # Deliberately silent — don't reveal whether this email is registered.
-            return
-
-        otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.PASSWORD_RESET)
-        await self._email_service.send_otp_email(user.email, otp_code)
-
-    async def reset_password(self, email: str, code: str, new_password: str) -> None:
-        user = await self._user_service.get_by_email(email)
-        if not user:
-            raise InvalidOTPError()
-
-        is_valid = await self._otp_service.verify_otp(user.id, code, OTPPurpose.PASSWORD_RESET)
-        if not is_valid:
-            raise InvalidOTPError()
-
-        new_password_hash = self._hasher.hash(new_password)
-        await self._user_service.update_password(user, new_password_hash)
-        await self._token_service.revoke_all_for_user(user.id)
-        await self._audit_service.log(actor_user_id=user.id, action=AuditActions.PASSWORD_RESET, target=user)

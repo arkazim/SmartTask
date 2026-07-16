@@ -5,7 +5,7 @@ from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.config.db import Base
-from app.models.enums import UserRole, UserStatus, OTPPurpose
+from app.models.enums import UserRole, UserStatus, OTPPurpose, ProfileVisibility
 from app.models.mixins import SoftDeleteMixin, TimestampMixin
 
 
@@ -28,6 +28,12 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     in_app_notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_external: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    profile_visibility: Mapped[ProfileVisibility] = mapped_column(
+        SAEnum(ProfileVisibility, name="profile_visibility"),
+        default=ProfileVisibility.MEMBER,
+        nullable=False,
+    )
 
     # relationships
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship(

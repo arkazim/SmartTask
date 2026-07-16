@@ -1,7 +1,9 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func as sa_func
 
 from app.models.user import User
+from app.models.enums import UserRole, UserStatus, ProfileVisibility
 
 
 class UserService:
@@ -48,6 +50,99 @@ class UserService:
     
     async def update_password(self, user: User, new_password_hash: str) -> User:
         user.password_hash = new_password_hash
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+        await self._db.refresh(user)
+        return user
+    
+    async def update_name(self, user: User, name: str) -> User:
+        user.name = name
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+        await self._db.refresh(user)
+        return user
+
+    async def update_email(self, user: User, new_email: str) -> User:
+        user.email = new_email
+        user.is_email_verified = False
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+        await self._db.refresh(user)
+        return user
+
+    async def list_users(self, offset: int, limit: int, role: UserRole | None = None, status: UserStatus | None = None) -> tuple[list[User], int]:
+        query = select(User).where(User.deleted_at.is_(None))
+        count_query = select(sa_func.count(User.id)).where(User.deleted_at.is_(None))
+
+        if role:
+            query = query.where(User.role == role)
+            count_query = count_query.where(User.role == role)
+        if status:
+            query = query.where(User.status == status)
+            count_query = count_query.where(User.status == status)
+
+        total = (await self._db.execute(count_query)).scalar_one()
+        result = await self._db.execute(query.offset(offset).limit(limit).order_by(User.id))
+        return list(result.scalars().all()), total
+
+    async def update_role(self, user: User, role: UserRole) -> User:
+        user.role = role
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+        await self._db.refresh(user)
+        return user
+
+    async def update_status(self, user: User, status: UserStatus) -> User:
+        user.status = status
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+        await self._db.refresh(user)
+        return user
+
+    async def soft_delete(self, user: User) -> None:
+        from datetime import datetime, timezone
+        user.deleted_at = datetime.now(timezone.utc)
+        user.status = UserStatus.DEACTIVATED
+        await self._db.commit()
+
+    async def undo_soft_delete(self, user: User) -> User:
+        user.deleted_at = None
+        user.status = UserStatus.ACTIVE
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+        await self._db.refresh(user)
+        return user
+
+    async def update_status(self, user: User, status: UserStatus) -> User:
+        user.status = status
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+        await self._db.refresh(user)
+        return user
+    
+    async def update_privacy(self, user: User, visibility: ProfileVisibility) -> User:
+        user.profile_visibility = visibility
         try:
             await self._db.commit()
         except Exception:
