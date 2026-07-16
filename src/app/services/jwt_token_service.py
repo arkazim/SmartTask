@@ -53,3 +53,22 @@ class TokenService:
     async def revoke_refresh_token(self, token_record: RefreshToken) -> None:
         token_record.revoked_at = datetime.now(timezone.utc)
         await self._db.commit()
+
+    async def revoke_all_for_user(self, user_id: int) -> None:
+        result = await self._db.execute(
+            select(RefreshToken).where(
+                RefreshToken.user_id == user_id,
+                RefreshToken.revoked_at.is_(None),
+            )
+        )
+        active_tokens = result.scalars().all()
+
+        now = datetime.now(timezone.utc)
+        for token in active_tokens:
+            token.revoked_at = now
+
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise

@@ -5,7 +5,7 @@ from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.config.db import Base
-from app.models.enums import UserRole, UserStatus
+from app.models.enums import UserRole, UserStatus, OTPPurpose
 from app.models.mixins import SoftDeleteMixin, TimestampMixin
 
 
@@ -57,6 +57,7 @@ class OTPCode(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     code_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    purpose: Mapped[OTPPurpose] = mapped_column(SAEnum(OTPPurpose, name="otp_purpose"), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     is_used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

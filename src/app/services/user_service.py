@@ -45,3 +45,13 @@ class UserService:
             raise
         await self._db.refresh(user)
         return user
+    
+    async def update_password(self, user: User, new_password_hash: str) -> User:
+        user.password_hash = new_password_hash
+        try:
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+        await self._db.refresh(user)
+        return user

@@ -1,0 +1,10 @@
+class AuditActions:
+    LOGIN = "auth.login"
+    LOGOUT = "auth.logout"
+    PASSWORD_RESET = "password.reset"
+    PASSWORD_CHANGED = "password.changed"
+    USER_CREATED = "user.created"
+    USER_UPDATED = "user.updated"
+    ROLE_CHANGED = "role.changed"
+    TASK_DELETED = "task.deleted"
+    PROJECT_UNARCHIVED = "project.unarchived"
