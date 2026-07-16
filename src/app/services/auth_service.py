@@ -9,8 +9,10 @@ from app.utils.email import EmailService
 from app.utils.exceptions import InvalidOTPError, ConflictError, NotFoundError, AuthenticationError
 from app.utils.security import PasswordHasher, password_hasher
 from app.utils.jwt_handler import JWTHandler, jwt_handler
-from app.models.enums import UserStatus
+from app.models.enums import UserStatus, OTPPurpose
 from app.schemas.auth import TokenResponse
+from app.services.audit_service import AuditService
+from app.constants import AuditActions
 
 
 class AuthService:
@@ -25,6 +27,7 @@ class AuthService:
         self._email_service = EmailService()
         self._hasher = hasher
         self._jwt_handler = jwt_handler_
+        self._audit_service = AuditService(db)
 
     async def register_user(self, payload: UserCreate) -> User:
         existing_user = await self._user_service.get_by_email(payload.email)
@@ -38,7 +41,7 @@ class AuthService:
             password_hash=password_hash,
         )
 
-        otp_code = await self._otp_service.create_otp(user.id)
+        otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.EMAIL_VERIFICATION)
         await self._email_service.send_otp_email(user.email, otp_code)
 
         return user
@@ -48,7 +51,7 @@ class AuthService:
         if not user:
             raise InvalidOTPError("Invalid email or OTP")
 
-        is_valid = await self._otp_service.verify_otp(user.id, code)
+        is_valid = await self._otp_service.verify_otp(user.id, code, OTPPurpose.EMAIL_VERIFICATION)
         if not is_valid:
             raise InvalidOTPError("Invalid or expired OTP")
 
@@ -63,7 +66,7 @@ class AuthService:
         if user.is_email_verified:
             raise ConflictError("Email is already verified")
 
-        otp_code = await self._otp_service.create_otp(user.id)
+        otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.EMAIL_VERIFICATION)
         await self._email_service.send_otp_email(user.email, otp_code)
 
     async def login(self, email: str, password: str) -> None:
@@ -76,7 +79,7 @@ class AuthService:
         if not user.is_email_verified:
             raise AuthenticationError("Please verify your email before logging in")
 
-        otp_code = await self._otp_service.create_otp(user.id)
+        otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.LOGIN)
         await self._email_service.send_otp_email(user.email, otp_code)
 
     async def verify_login_otp(self, email: str, code: str) -> TokenResponse:
@@ -84,7 +87,7 @@ class AuthService:
         if not user:
             raise NotFoundError("No account found with this email")
 
-        is_valid = await self._otp_service.verify_otp(user.id, code)
+        is_valid = await self._otp_service.verify_otp(user.id, code, OTPPurpose.LOGIN)
         if not is_valid:
             raise InvalidOTPError()
 
@@ -112,3 +115,26 @@ class AuthService:
         token_record = await self._token_service.verify_refresh_token(raw_refresh_token)
         if token_record:
             await self._token_service.revoke_refresh_token(token_record)
+
+    async def forgot_password(self, email: str) -> None:
+        user = await self._user_service.get_by_email(email)
+        if not user:
+            # Deliberately silent — don't reveal whether this email is registered.
+            return
+
+        otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.PASSWORD_RESET)
+        await self._email_service.send_otp_email(user.email, otp_code)
+
+    async def reset_password(self, email: str, code: str, new_password: str) -> None:
+        user = await self._user_service.get_by_email(email)
+        if not user:
+            raise InvalidOTPError()
+
+        is_valid = await self._otp_service.verify_otp(user.id, code, OTPPurpose.PASSWORD_RESET)
+        if not is_valid:
+            raise InvalidOTPError()
+
+        new_password_hash = self._hasher.hash(new_password)
+        await self._user_service.update_password(user, new_password_hash)
+        await self._token_service.revoke_all_for_user(user.id)
+        await self._audit_service.log(actor_user_id=user.id, action=AuditActions.PASSWORD_RESET, target=user)
