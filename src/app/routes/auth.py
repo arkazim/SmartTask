@@ -46,15 +46,3 @@ async def refresh_token(payload: RefreshTokenRequest, auth_service: AuthService 
 async def logout(payload: RefreshTokenRequest, auth_service: AuthService = Depends(get_auth_service)):
     await auth_service.logout(payload.refresh_token)
     return MessageResponse(message="Logged out successfully.")
-
-
-@router.post("/forgot-password", response_model=MessageResponse)
-async def forgot_password(payload: ForgotPasswordRequest, auth_service: AuthService = Depends(get_auth_service)):
-    await auth_service.forgot_password(payload.email)
-    return MessageResponse(message="If an account with that email exists, a reset code has been sent.")
-
-
-@router.post("/reset-password", response_model=MessageResponse)
-async def reset_password(payload: ResetPasswordRequest, auth_service: AuthService = Depends(get_auth_service)):
-    await auth_service.reset_password(payload.email, payload.code, payload.new_password)
-    return MessageResponse(message="Password reset successfully. Please log in with your new password.")

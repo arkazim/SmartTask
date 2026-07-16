@@ -15,3 +15,8 @@ class OTPPurpose(str, enum.Enum):
     EMAIL_VERIFICATION = "email_verification"
     LOGIN = "login"
     PASSWORD_RESET = "password_reset"
+
+class ProfileVisibility(str, enum.Enum):
+    MEMBER = "member"
+    MANAGER = "manager"  
+    ADMIN = "admin"      
