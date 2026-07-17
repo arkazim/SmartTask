@@ -1,4 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import BackgroundTasks
 
 from app.constants import AuditActions
 from app.models.enums import OTPPurpose, ProfileVisibility
@@ -33,8 +34,7 @@ class ProfileService:
         )
         return updated_user
 
-    async def change_email(
-        self, user: User, new_email: str, password: str) -> None:
+    async def change_email(self, user: User, new_email: str, password: str, background_tasks: BackgroundTasks) -> None:
         if not self._hasher.verify(password, user.password_hash):
             raise AuthenticationError("Incorrect password")
 
@@ -45,7 +45,7 @@ class ProfileService:
         await self._user_service.update_email(user, new_email)
 
         otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.EMAIL_VERIFICATION)
-        await self._email_service.send_otp_email, new_email, otp_code
+        background_tasks.add_task(self._email_service.send_otp_email, new_email, otp_code)
 
         await self._audit_service.log(
             actor_user_id=user.id, action=AuditActions.USER_UPDATED, target=user, metadata={"field": "email"}
@@ -54,14 +54,14 @@ class ProfileService:
     async def change_privacy(self, user: User, visibility: ProfileVisibility) -> User:
         return await self._user_service.update_privacy(user, visibility)
 
-    async def forgot_password(self, email: str) -> None:
+    async def forgot_password(self, email: str, background_tasks: BackgroundTasks) -> None:
         user = await self._user_service.get_by_email(email)
         if not user:
             # Deliberately silent — don't reveal whether this email is registered.
             return
 
         otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.PASSWORD_RESET)
-        await self._email_service.send_otp_email(user.email, otp_code)
+        background_tasks.add_task(self._email_service.send_otp_email, user.email, otp_code)
 
     async def reset_password(self, email: str, code: str, new_password: str) -> None:
         user = await self._user_service.get_by_email(email)
