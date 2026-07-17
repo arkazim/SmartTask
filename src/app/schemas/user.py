@@ -4,11 +4,19 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.models.enums import UserRole, UserStatus, ProfileVisibility
 
+ALLOWED_EMAIL_DOMAIN = "@wamolabs.com"
 
 class UserCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=100)
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_domain(cls, value: str) -> str:
+        if not value.lower().endswith(ALLOWED_EMAIL_DOMAIN):
+            raise ValueError(f"Only {ALLOWED_EMAIL_DOMAIN} email addresses are allowed")
+        return value
 
     @field_validator("password")
     @classmethod
@@ -30,6 +38,8 @@ class UserRead(BaseModel):
     status: UserStatus
     is_email_verified: bool
     created_at: datetime
+    is_external: bool
+    last_login_at: datetime | None
     profile_visibility: ProfileVisibility
 
     model_config = {"from_attributes": True}
@@ -42,6 +52,13 @@ class UpdateNameRequest(BaseModel):
 class UpdateEmailRequest(BaseModel):
     new_email: EmailStr
     password: str
+
+    @field_validator("new_email")
+    @classmethod
+    def validate_domain(cls, value: str) -> str:
+        if not value.lower().endswith(ALLOWED_EMAIL_DOMAIN):
+            raise ValueError(f"Only {ALLOWED_EMAIL_DOMAIN} email addresses are allowed")
+        return value
 
 class UpdateRoleRequest(BaseModel):
     role: UserRole

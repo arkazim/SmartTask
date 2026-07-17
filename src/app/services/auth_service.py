@@ -1,4 +1,7 @@
+from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from datetime import datetime, timezone, timedelta
 
 from app.models.user import User
 from app.schemas.user import UserCreate
@@ -10,7 +13,7 @@ from app.utils.exceptions import InvalidOTPError, ConflictError, NotFoundError, 
 from app.utils.security import PasswordHasher, password_hasher
 from app.utils.jwt_handler import JWTHandler, jwt_handler
 from app.models.enums import UserStatus, OTPPurpose
-from app.schemas.auth import TokenResponse
+from app.schemas.auth import TokenResponse, LoginResponse
 from app.services.audit_service import AuditService
 
 
@@ -28,7 +31,7 @@ class AuthService:
         self._jwt_handler = jwt_handler_
         self._audit_service = AuditService(db)
 
-    async def register_user(self, payload: UserCreate) -> User:
+    async def register_user(self, payload: UserCreate, background_tasks: BackgroundTasks) -> User:
         existing_user = await self._user_service.get_by_email(payload.email)
         if existing_user:
             raise ConflictError("A user with this email already exists")
@@ -41,7 +44,7 @@ class AuthService:
         )
 
         otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.EMAIL_VERIFICATION)
-        await self._email_service.send_otp_email(user.email, otp_code)
+        background_tasks.add_task(self._email_service.send_otp_email, user.email, otp_code)
 
         return user
 
@@ -57,7 +60,7 @@ class AuthService:
         return await self._user_service.mark_email_verified(user)
     
 
-    async def resend_otp(self, email: str) -> None:
+    async def resend_otp(self, email: str, background_tasks: BackgroundTasks) -> None:
         user = await self._user_service.get_by_email(email)
         if not user:
             raise NotFoundError("No account found with this email")
@@ -66,9 +69,9 @@ class AuthService:
             raise ConflictError("Email is already verified")
 
         otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.EMAIL_VERIFICATION)
-        await self._email_service.send_otp_email(user.email, otp_code)
+        background_tasks.add_task(self._email_service.send_otp_email, user.email, otp_code)
 
-    async def login(self, email: str, password: str) -> None:
+    async def login(self, email: str, password: str, background_tasks: BackgroundTasks) -> LoginResponse:
         user = await self._user_service.get_by_email(email)
         if not user or not self._hasher.verify(password, user.password_hash):
             raise AuthenticationError("Invalid email or password")
@@ -77,19 +80,30 @@ class AuthService:
             raise AuthenticationError("This account has been deactivated")
         if not user.is_email_verified:
             raise AuthenticationError("Please verify your email before logging in")
+        
+        last_activity = user.last_login_at or user.created_at
+        needs_otp = last_activity < datetime.now(timezone.utc) - timedelta(days=7)
 
-        otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.LOGIN)
-        await self._email_service.send_otp_email(user.email, otp_code)
+        if needs_otp:
+            otp_code = await self._otp_service.create_otp(user.id, OTPPurpose.LOGIN)
+            background_tasks.add_task(self._email_service.send_otp_email, user.email, otp_code)
+            return LoginResponse(otp_required=True, message="OTP sent to your email. Please verify to continue.")
+
+        await self._user_service.update_last_login(user)
+        access_token = self._jwt_handler.create_access_token(user.id, user.role.value)
+        refresh_token = await self._token_service.create_refresh_token(user.id)
+        return LoginResponse(otp_required=False, access_token=access_token, refresh_token=refresh_token)
 
     async def verify_login_otp(self, email: str, code: str) -> TokenResponse:
         user = await self._user_service.get_by_email(email)
         if not user:
-            raise NotFoundError("No account found with this email")
+            raise InvalidOTPError()
 
         is_valid = await self._otp_service.verify_otp(user.id, code, OTPPurpose.LOGIN)
         if not is_valid:
             raise InvalidOTPError()
 
+        await self._user_service.update_last_login(user)
         access_token = self._jwt_handler.create_access_token(user.id, user.role.value)
         refresh_token = await self._token_service.create_refresh_token(user.id)
         return TokenResponse(access_token=access_token, refresh_token=refresh_token)

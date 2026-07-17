@@ -4,6 +4,7 @@ from sqlalchemy import func as sa_func
 
 from app.models.user import User
 from app.models.enums import UserRole, UserStatus, ProfileVisibility
+from datetime import datetime, timezone
 
 
 class UserService:
@@ -150,3 +151,7 @@ class UserService:
             raise
         await self._db.refresh(user)
         return user
+
+    async def update_last_login(self, user: User) -> None:
+        user.last_login_at = datetime.now(timezone.utc)
+        await self._db.commit()

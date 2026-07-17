@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, BackgroundTasks
 
 from app.dependencies.services import get_auth_service
-from app.schemas.auth import MessageResponse, OTPVerifyRequest, RegisterResponse, ResendOTPRequest,LoginOTPVerifyRequest, LoginRequest, RefreshTokenRequest, TokenResponse, ForgotPasswordRequest, ResetPasswordRequest
+from app.schemas.auth import MessageResponse, OTPVerifyRequest, RegisterResponse, ResendOTPRequest,LoginOTPVerifyRequest, LoginRequest, RefreshTokenRequest, TokenResponse, LoginResponse 
 from app.schemas.user import UserCreate
 from app.services.auth_service import AuthService
 
@@ -9,8 +9,8 @@ router = APIRouter()
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
-async def register(payload: UserCreate, auth_service: AuthService = Depends(get_auth_service)):
-    user = await auth_service.register_user(payload)
+async def register(payload: UserCreate, background_tasks: BackgroundTasks, auth_service: AuthService = Depends(get_auth_service)):
+    user = await auth_service.register_user(payload, background_tasks)
     return RegisterResponse(message="Registered successfully. Please verify your email using the OTP sent.", email=user.email)
 
 
@@ -21,15 +21,14 @@ async def verify_email(payload: OTPVerifyRequest, auth_service: AuthService = De
 
 
 @router.post("/resend-otp", response_model=MessageResponse)
-async def resend_otp(payload: ResendOTPRequest, auth_service: AuthService = Depends(get_auth_service)):
-    await auth_service.resend_otp(payload.email)
+async def resend_otp(payload: ResendOTPRequest, background_tasks: BackgroundTasks, auth_service: AuthService = Depends(get_auth_service)):
+    await auth_service.resend_otp(payload.email, background_tasks)
     return MessageResponse(message="A new OTP has been sent to your email.")
 
 
-@router.post("/login", response_model=MessageResponse)
-async def login(payload: LoginRequest, auth_service: AuthService = Depends(get_auth_service)):
-    await auth_service.login(payload.email, payload.password)
-    return MessageResponse(message="OTP sent to your email. Please verify to continue.")
+@router.post("/login", response_model=LoginResponse)
+async def login(payload: LoginRequest, background_tasks: BackgroundTasks, auth_service: AuthService = Depends(get_auth_service)):
+    return await auth_service.login(payload.email, payload.password, background_tasks)
 
 
 @router.post("/login/verify-otp", response_model=TokenResponse)
