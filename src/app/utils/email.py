@@ -49,3 +49,12 @@ class EmailService:
             f"If you didn't request this, you can safely ignore this email."
         )
         await self.send_email(to_email, subject, body)
+
+
+    async def send_project_invite_email(self, to_email: str, project_name: str, role: str) -> None:
+        subject = f"{self._from_name} — You've been added to a project"
+        body = (
+            f"You've been added to the project \"{project_name}\" as a {role}.\n\n"
+            f"Log in to your account to view the project and get started."
+        )
+        await self.send_email(to_email, subject, body)
