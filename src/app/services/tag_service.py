@@ -21,6 +21,24 @@ class TagService:
         if not tag:
             raise NotFoundError("Tag not found")
         return tag
+    
+    # bulk method to get many tags in one query
+    async def get_by_ids(self, tag_ids: list[int]) -> list[Tag]:
+        if not tag_ids:
+            return []
+
+        unique_ids = list(set(tag_ids))
+        result = await self._db.execute(
+            select(Tag).where(Tag.id.in_(unique_ids), Tag.deleted_at.is_(None))
+        )
+        tags = list(result.scalars().all())
+
+        found_ids = {tag.id for tag in tags}
+        missing_ids = set(unique_ids) - found_ids
+        if missing_ids:
+            raise NotFoundError(f"Tag(s) not found: {sorted(missing_ids)}")
+
+        return tags
 
     async def get_by_name(self, name: str) -> Tag | None:
         result = await self._db.execute(select(Tag).where(Tag.name == name, Tag.deleted_at.is_(None)))
