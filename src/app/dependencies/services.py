@@ -5,6 +5,8 @@ from app.dependencies.db import get_db
 from app.services.auth_service import AuthService
 from app.services.profile_service import ProfileService
 from app.services.admin_user_service import AdminUserService    
+from app.services.tag_service import TagService
+from app.services.category_service import CategoryService
 
 # here we keep all the services with their dependencies, so we can import them from a single place
 def get_auth_service(db: AsyncSession = Depends(get_db)) -> AuthService:
@@ -17,3 +19,11 @@ def get_profile_service(db: AsyncSession = Depends(get_db)) -> ProfileService:
 
 def get_admin_user_service(db: AsyncSession = Depends(get_db)) -> AdminUserService:
     return AdminUserService(db)
+
+
+def get_category_service(db: AsyncSession = Depends(get_db)) -> CategoryService:
+    return CategoryService(db)
+
+
+def get_tag_service(db: AsyncSession = Depends(get_db)) -> TagService:
+    return TagService(db)
