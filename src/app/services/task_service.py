@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+from fastapi import BackgroundTasks
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +15,7 @@ from app.utils.exceptions import ConflictError, NotFoundError, ValidationError
 from app.models.project import ProjectMember
 from app.models.task_history import TaskHistory
 from app.models.task_dependency import TaskDependency
+from app.services.notification_service import NotificationService
 
 
 class TaskService:
@@ -21,6 +24,7 @@ class TaskService:
         self._project_service = ProjectService(db)
         self._user_service = UserService(db)
         self._audit_service = AuditService(db)
+        self.notification_service = NotificationService(self._db)
 
     async def get_by_id(self, task_id: int) -> Task:
         result = await self._db.execute(select(Task).where(Task.id == task_id, Task.deleted_at.is_(None)))
@@ -86,7 +90,7 @@ class TaskService:
         await self._db.refresh(task)
         return task
 
-    async def update_status(self, task_id: int, status, actor_user_id: int) -> Task:
+    async def update_status(self, task_id: int, status, actor_user_id: int, background_tasks: BackgroundTasks) -> Task:
         task = await self.get_by_id(task_id)
 
         if status == TaskStatus.DONE:
@@ -106,6 +110,13 @@ class TaskService:
         await self._audit_service.log(
             actor_user_id=actor_user_id, action=AuditActions.TASK_STATUS_CHANGED, target=task,
             metadata={"old_status": old_status.value, "new_status": status.value},
+        )
+        await self._notify_assignees(
+            task_id,
+            title=f"Task status updated: {task.title}",
+            description=f"Status changed from {old_status.value} to {status.value}",
+            background_tasks=background_tasks,
+            exclude_user_id=actor_user_id,
         )
         return task
 
@@ -130,7 +141,7 @@ class TaskService:
         result = await self._db.execute(select(TaskAssignee).where(TaskAssignee.task_id == task_id))
         return list(result.scalars().all())
 
-    async def assign_user(self, task_id: int, user_id: int, role: TaskAssigneeRole, assigned_by: int) -> TaskAssignee:
+    async def assign_user(self, task_id: int, user_id: int, role: TaskAssigneeRole, assigned_by: int, background_tasks: BackgroundTasks) -> TaskAssignee:
         task = await self.get_by_id(task_id)
 
         user = await self._user_service.get_by_id(user_id)
@@ -163,6 +174,13 @@ class TaskService:
         await self._db.refresh(assignee)
 
         await self._record_history(task_id, assigned_by, "assignment", None, f"{user_id}:{role.value}")
+
+        await self.notification_service.notify(
+            user_id=user_id,
+            title="New task assignment",
+            description=f"You were assigned to task '{task.title}' as {role.value}",
+            background_tasks=background_tasks,
+        )
         return assignee
 
     async def unassign_user(self, task_id: int, user_id: int, actor_user_id) -> None:
@@ -183,10 +201,12 @@ class TaskService:
         result = await self._db.execute(
             select(TaskAssignee).where(TaskAssignee.task_id == task_id, TaskAssignee.user_id == user_id)
         )
-        return result.scalar_one_or_none() is not Non
+        return result.scalar_one_or_none() is not None
     
 
-    async def update_assignee_role(self, task_id: int, user_id: int, role: TaskAssigneeRole, actor_user_id) -> TaskAssignee:
+    async def update_assignee_role(self, task_id: int, user_id: int, role: TaskAssigneeRole, actor_user_id, background_tasks: BackgroundTasks) -> TaskAssignee:
+        task = await self.get_by_id(task_id)
+        
         result = await self._db.execute(
             select(TaskAssignee).where(TaskAssignee.task_id == task_id, TaskAssignee.user_id == user_id)
         )
@@ -206,6 +226,13 @@ class TaskService:
         await self._db.commit()
         await self._db.refresh(assignee)
         await self._record_history(task_id, actor_user_id, "assignment_role", f"{user_id}:{old_role.value}", f"{user_id}:{role.value}")
+
+        await self.notification_service.notify(
+            user_id=user_id,
+            title="Task role change",
+            description=f"Your role was changed to task '{task.title}' as {role.value}",
+            background_tasks=background_tasks,
+        )
         return assignee
     
 
@@ -259,3 +286,14 @@ class TaskService:
             .where(TaskDependency.task_id == task_id, Task.status != TaskStatus.DONE, Task.deleted_at.is_(None))
         )
         return list(result.scalars().all())
+    
+
+    async def _notify_assignees(self, task_id: int, title: str, description: str, background_tasks: BackgroundTasks, exclude_user_id: int | None = None) -> None:
+        result = await self._db.execute(select(TaskAssignee).where(TaskAssignee.task_id == task_id))
+        assignees = result.scalars().all()
+        for assignee in assignees:
+            if assignee.user_id == exclude_user_id:
+                continue
+            await self.notification_service.notify(
+                user_id=assignee.user_id, title=title, description=description, background_tasks=background_tasks
+            )

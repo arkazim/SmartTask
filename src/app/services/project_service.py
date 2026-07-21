@@ -16,7 +16,7 @@ from app.services.user_service import UserService
 from app.utils.exceptions import ConflictError, NotFoundError, ValidationError
 from app.services.audit_service import AuditService
 from app.constants import AuditActions
-from app.utils.email import EmailService
+from app.services.notification_service import NotificationService
 
 
 class ProjectService:
@@ -26,7 +26,7 @@ class ProjectService:
         self._tag_service = TagService(db)
         self._user_service = UserService(db)
         self._audit_service = AuditService(db)
-        self._email_service = EmailService()
+        self._notification_service = NotificationService()
 
     async def _get_tags(self, tag_ids: list[int]) -> list[Tag]:
         return await self._tag_service.get_by_ids(tag_ids)
@@ -258,8 +258,9 @@ class ProjectService:
         # audit log for added project member
         await self._audit_service.log(actor_user_id=invited_by, action=AuditActions.PROJECT_MEMBER_ADDED, target=member)
 
-        background_tasks.add_task(
-            self._email_service.send_project_invite_email, user.email, project.name, role.value
+        await self._notification_service.notify(
+            user_id=user_id, title=f"Added to Project: {project.title}",
+            description=f"You were assigned as {role.value}", background_tasks=background_tasks,
         )
         return member
 

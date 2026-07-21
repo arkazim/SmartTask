@@ -58,3 +58,21 @@ class TaskPriority(str, enum.Enum):
 class TaskAssigneeRole(str, enum.Enum):
     OWNER = "owner"
     COLLABORATOR = "collaborator"
+
+
+class RecurrenceFrequency(str, enum.Enum):
+    DAILY = "daily"
+    WEEKLY = "weekly"
+    MONTHLY = "monthly"
+
+
+class RecurrenceEndCondition(str, enum.Enum):
+    NEVER = "never"
+    AFTER_N = "after_n"
+    ON_DATE = "on_date"
+
+
+class ReminderChannel(str, enum.Enum):
+    EMAIL = "email"
+    IN_APP = "in_app"
+    BOTH = "both"
