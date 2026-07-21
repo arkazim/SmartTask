@@ -3,5 +3,8 @@ from app.models.audit import AuditLog
 from app.models.tags import Tag
 from app.models.category import Category
 from app.models.project import Project, ProjectMember
+from app.models.task import Task, TaskAssignee
+from app.models.task_history import TaskHistory
+from app.models.task_dependency import TaskDependency
 
-__all__ = ["User", "RefreshToken", "OTPCode", "AuditLog", "Tag", "Category", "Project", "ProjectMember"]
+__all__ = ["User", "RefreshToken", "OTPCode", "AuditLog", "Tag", "Category", "Project", "ProjectMember", "Task", "TaskAssignee", "TaskHistory", "TaskDependency"]

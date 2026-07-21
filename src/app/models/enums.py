@@ -39,3 +39,22 @@ class ProjectMemberRole(str, enum.Enum):
     ADMIN = "admin"
     COLLABORATOR = "collaborator"
     VIEWER = "viewer"
+
+
+class TaskStatus(str, enum.Enum):
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
+    BLOCKED = "blocked"
+
+
+class TaskPriority(str, enum.Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    URGENT = "urgent"
+
+
+class TaskAssigneeRole(str, enum.Enum):
+    OWNER = "owner"
+    COLLABORATOR = "collaborator"
