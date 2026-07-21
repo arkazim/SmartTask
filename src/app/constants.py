@@ -16,3 +16,4 @@ class AuditActions:
     PROJECT_MEMBER_ADDED = "project.member.added"
     PROJECT_MEMBER_REMOVED = "project.member.removed"
     PROJECT_MEMBER_UPDATED = "project.member.updated"
+    TASK_STATUS_CHANGED = "task.status.updated"

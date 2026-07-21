@@ -55,3 +55,26 @@ class RequireProjectRole:
             raise PermissionDeniedError("You do not have sufficient permissions on this project")
 
         return current_user
+    
+
+class RequireProjectMember:
+    def __init__(self, *allowed_roles: ProjectMemberRole, require_manager: bool = False):
+        self._allowed_roles = allowed_roles
+        self._require_manager = require_manager
+
+    async def check(self, project_id: int, current_user: User, db: AsyncSession) -> User:
+        if current_user.role == UserRole.ADMIN:
+            return current_user
+
+        if self._require_manager and current_user.role != UserRole.MANAGER:
+            raise PermissionDeniedError("Only managers can perform this action")
+
+        result = await db.execute(
+            select(ProjectMember).where(ProjectMember.project_id == project_id, ProjectMember.user_id == current_user.id)
+        )
+        member = result.scalar_one_or_none()
+        if not member:
+            raise PermissionDeniedError("You are not a member of this project")
+        if self._allowed_roles and member.project_role not in self._allowed_roles:
+            raise PermissionDeniedError("You do not have sufficient permissions on this project")
+        return current_user

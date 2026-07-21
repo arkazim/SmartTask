@@ -8,6 +8,7 @@ from app.services.admin_user_service import AdminUserService
 from app.services.tag_service import TagService
 from app.services.category_service import CategoryService
 from app.services.project_service import ProjectService
+from app.services.task_service import TaskService
 
 # here we keep all the services with their dependencies, so we can import them from a single place
 def get_auth_service(db: AsyncSession = Depends(get_db)) -> AuthService:
@@ -32,3 +33,7 @@ def get_tag_service(db: AsyncSession = Depends(get_db)) -> TagService:
 
 def get_project_service(db: AsyncSession = Depends(get_db)) -> ProjectService:
     return ProjectService(db)
+
+
+def get_task_service(db: AsyncSession = Depends(get_db)) -> TaskService:
+    return TaskService(db)
