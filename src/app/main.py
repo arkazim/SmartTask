@@ -9,6 +9,7 @@ from app.utils.exceptions import AppException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 from app.dependencies.db import get_db
+from app.utils.scheduler import start_scheduler
 
 
 def create_app() -> FastAPI:
@@ -24,6 +25,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.on_event("startup")
+    async def on_startup():
+        start_scheduler()
 
     @app.exception_handler(AppException)
     async def app_exception_handler(request, exc: AppException):

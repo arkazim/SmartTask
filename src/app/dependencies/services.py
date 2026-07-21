@@ -9,6 +9,9 @@ from app.services.tag_service import TagService
 from app.services.category_service import CategoryService
 from app.services.project_service import ProjectService
 from app.services.task_service import TaskService
+from app.services.notification_service import NotificationService
+from app.services.recurring_task_service import RecurringTaskService
+from app.services.reminder_service import ReminderService
 
 # here we keep all the services with their dependencies, so we can import them from a single place
 def get_auth_service(db: AsyncSession = Depends(get_db)) -> AuthService:
@@ -37,3 +40,15 @@ def get_project_service(db: AsyncSession = Depends(get_db)) -> ProjectService:
 
 def get_task_service(db: AsyncSession = Depends(get_db)) -> TaskService:
     return TaskService(db)
+
+
+def get_notification_service(db: AsyncSession = Depends(get_db)) -> NotificationService:
+    return NotificationService(db)
+
+
+def get_recurring_task_service(db: AsyncSession = Depends(get_db)) -> RecurringTaskService:
+    return RecurringTaskService(db)
+
+
+def get_reminder_service(db: AsyncSession = Depends(get_db)) -> ReminderService:
+    return ReminderService(db)

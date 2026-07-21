@@ -6,5 +6,7 @@ from app.models.project import Project, ProjectMember
 from app.models.task import Task, TaskAssignee
 from app.models.task_history import TaskHistory
 from app.models.task_dependency import TaskDependency
+from app.models.notification import Notification
+from app.models.scheduling import RecurringTaskRule, TaskReminder
 
-__all__ = ["User", "RefreshToken", "OTPCode", "AuditLog", "Tag", "Category", "Project", "ProjectMember", "Task", "TaskAssignee", "TaskHistory", "TaskDependency"]
+__all__ = ["User", "RefreshToken", "OTPCode", "AuditLog", "Tag", "Category", "Project", "ProjectMember", "Task", "TaskAssignee", "TaskHistory", "TaskDependency", "Notification", "RecurringTaskRule", "TaskReminder"]

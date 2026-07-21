@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies.db import get_db
@@ -64,10 +64,11 @@ async def update_task(
 async def update_task_status(
     task_id: int,
     status: TaskStatus,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_task_status_permission),
     task_service: TaskService = Depends(get_task_service),
 ):
-    return await task_service.update_status(task_id, status, current_user.id)
+    return await task_service.update_status(task_id, status, current_user.id, background_tasks)
 
 # only admin or a manager of that project can delete a task
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -101,10 +102,11 @@ async def list_assignees(
 async def assign_user(
     task_id: int,
     payload: AssignTaskRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_task_project_manager),
     task_service: TaskService = Depends(get_task_service),
 ):
-    return await task_service.assign_user(task_id, payload.user_id, payload.task_role, current_user.id)
+    return await task_service.assign_user(task_id, payload.user_id, payload.task_role, current_user.id, background_tasks)
 
 # only admin or manager of that project can delete a task assignee
 @router.delete("/{task_id}/assignees/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -121,11 +123,12 @@ async def unassign_user(
 async def update_assignee_role(
     task_id: int,
     user_id: int,
+    background_tasks: BackgroundTasks,
     payload: UpdateAssigneeRoleRequest,
     task_service: TaskService = Depends(get_task_service),
     current_user: User = Depends(require_task_project_manager),
 ):
-    return await task_service.update_assignee_role(task_id, user_id, payload.task_role, current_user.id)
+    return await task_service.update_assignee_role(task_id, user_id, payload.task_role, current_user.id, background_tasks)
 
 
 @router.get("/{task_id}/history", response_model=list[TaskHistoryRead])
