@@ -8,5 +8,7 @@ from app.models.task_history import TaskHistory
 from app.models.task_dependency import TaskDependency
 from app.models.notification import Notification
 from app.models.scheduling import RecurringTaskRule, TaskReminder
+from app.models.comment import TaskComment
+from app.models.chat import ProjectChatMessage
 
-__all__ = ["User", "RefreshToken", "OTPCode", "AuditLog", "Tag", "Category", "Project", "ProjectMember", "Task", "TaskAssignee", "TaskHistory", "TaskDependency", "Notification", "RecurringTaskRule", "TaskReminder"]
+__all__ = ["User", "RefreshToken", "OTPCode", "AuditLog", "Tag", "Category", "Project", "ProjectMember", "Task", "TaskAssignee", "TaskHistory", "TaskDependency", "Notification", "RecurringTaskRule", "TaskReminder", "TaskComment", "ProjectChatMessage"]
