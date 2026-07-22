@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.routes import auth, user, categories, tags, projects, tasks, notifications, scheduling, external, comments, chat
+from app.routes import auth, user, categories, tags, projects, tasks, notifications, scheduling, external, comments, chat, audit
 
 api_router = APIRouter()
 
@@ -15,3 +15,4 @@ api_router.include_router(scheduling.router, prefix="/scheduling", tags=["Schedu
 api_router.include_router(external.router, prefix="/external", tags=["External Collaborators"])
 api_router.include_router(comments.router, prefix="/comments", tags=["Comments"])
 api_router.include_router(chat.router, prefix="/chat", tags=["Chat"])
+api_router.include_router(audit.router, prefix="/audit-logs", tags=["Audit Logs"])
