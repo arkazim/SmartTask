@@ -15,6 +15,7 @@ from app.services.reminder_service import ReminderService
 from app.services.external_collaborator_service import ExternalCollaboratorService
 from app.services.comment_service import CommentService
 from app.services.chat_service import ChatService
+from app.services.auth_service import AuditService
 
 # here we keep all the services with their dependencies, so we can import them from a single place
 def get_auth_service(db: AsyncSession = Depends(get_db)) -> AuthService:
@@ -64,3 +65,7 @@ def get_comment_service(db: AsyncSession = Depends(get_db)) -> CommentService:
 
 def get_chat_service(db: AsyncSession = Depends(get_db)) -> ChatService:
     return ChatService(db)
+
+
+def get_audit_service(db: AsyncSession = Depends(get_db)) -> AuditService:
+    return AuditService(db)
