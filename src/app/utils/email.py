@@ -58,3 +58,12 @@ class EmailService:
             f"Log in to your account to view the project and get started."
         )
         await self.send_email(to_email, subject, body)
+
+    async def send_external_invite_email(self, to_email: str, project_name: str) -> None:
+        subject = f"{self._from_name} — You've been invited to a project"
+        body = (
+            f"You've been invited to view the project \"{project_name}\" on {self._from_name}.\n\n"
+            f"To set up your account password, use the 'Forgot Password' option on the login "
+            f"page with this email address."
+        )
+        await self.send_email(to_email, subject, body)

@@ -82,3 +82,8 @@ class BootstrapAdminRequest(BaseModel):
 
 class UpdatePrivacyRequest(BaseModel):
     profile_visibility: ProfileVisibility
+
+class InviteExternalUserRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    email: EmailStr  # deliberately no domain validator here
+    project_id: int
