@@ -66,11 +66,12 @@ async def reset_password(payload: ResetPasswordRequest, profile_service: Profile
 async def list_users(
     role: UserRole | None = None,
     status: UserStatus | None = None,
+    include_deleted: bool = False,
     pagination: PaginationParams = Depends(get_pagination_params),
     admin_service: AdminUserService = Depends(get_admin_user_service),
     _: User = Depends(RequireRole(UserRole.ADMIN)),
 ):
-    users, total = await admin_service.list_users(pagination.offset, pagination.page_size, role, status)
+    users, total = await admin_service.list_users(pagination.offset, pagination.page_size, role, status, include_deleted)
     return PaginatedUsers(total=total, page=pagination.page, page_size=pagination.page_size, items=users)
 
 @router.get("/{user_id}", response_model=UserRead)

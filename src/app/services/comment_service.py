@@ -45,11 +45,17 @@ class CommentService:
     async def list_for_task(self, task_id: int) -> list[TaskComment]:
         result = await self._db.execute(
             select(TaskComment)
-            .where(TaskComment.task_id == task_id, TaskComment.deleted_at.is_(None))
+            .options(selectinload(TaskComment.user))
+            .where(TaskComment.task_id == task_id)
             .order_by(TaskComment.created_at)
         )
+
         comments = list(result.scalars().all())
-        return await self._attach_author_names(comments)
+
+        for comment in comments:
+            comment.author_name = comment.user.name if comment.user else None
+
+        return comments
 
     async def _get_task_owner_user_id(self, task_id: int) -> int | None:
         result = await self._db.execute(

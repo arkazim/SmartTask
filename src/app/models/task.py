@@ -39,3 +39,5 @@ class TaskAssignee(Base):
     assigned_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     task: Mapped["Task"] = relationship(back_populates="assignees")
+
+    user: Mapped["User"] = relationship(foreign_keys=[user_id], lazy="selectin")

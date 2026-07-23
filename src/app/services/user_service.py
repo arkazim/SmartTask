@@ -80,9 +80,13 @@ class UserService:
         await self._db.refresh(user)
         return user
 
-    async def list_users(self, offset: int, limit: int, role: UserRole | None = None, status: UserStatus | None = None) -> tuple[list[User], int]:
-        query = select(User).where(User.deleted_at.is_(None))
-        count_query = select(sa_func.count(User.id)).where(User.deleted_at.is_(None))
+    async def list_users(self, offset: int, limit: int, role: UserRole | None = None, status: UserStatus | None = None, include_deleted: bool = False,) -> tuple[list[User], int]:
+        query = select(User)
+        count_query = select(sa_func.count(User.id))
+
+        if not include_deleted:
+            query = query.where(User.deleted_at.is_(None))
+            count_query = count_query.where(User.deleted_at.is_(None))
 
         if role:
             query = query.where(User.role == role)
@@ -155,3 +159,20 @@ class UserService:
     async def update_last_login(self, user: User) -> None:
         user.last_login_at = datetime.now(timezone.utc)
         await self._db.commit()
+
+    async def search_available_for_project(self, project_id: int, query: str, limit: int = 20) -> list[User]:
+        from app.models.project import ProjectMember
+
+        subquery = select(ProjectMember.user_id).where(ProjectMember.project_id == project_id)
+
+        result = await self._db.execute(
+            select(User)
+            .where(
+                User.deleted_at.is_(None),
+                User.status == UserStatus.ACTIVE,
+                User.id.not_in(subquery),
+                User.name.ilike(f"%{query}%") | User.email.ilike(f"%{query}%"),
+            )
+            .limit(limit)
+        )
+        return list(result.scalars().all())

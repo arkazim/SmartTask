@@ -46,6 +46,7 @@ class AssignTaskRequest(BaseModel):
 class TaskAssigneeRead(BaseModel):
     id: int
     user_id: int
+    user_name: str | None
     task_role: TaskAssigneeRole
     assigned_at: datetime
 
@@ -60,6 +61,7 @@ class TaskHistoryRead(BaseModel):
     id: int
     changed_by: int | None
     field_changed: str
+    user_name: str | None
     old_value: str | None
     new_value: str | None
     changed_at: datetime

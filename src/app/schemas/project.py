@@ -51,8 +51,11 @@ class AddMemberRequest(BaseModel):
 class ProjectMemberRead(BaseModel):
     id: int
     user_id: int
+    user_name: str | None
     project_role: ProjectMemberRole
     joined_at: datetime
+    deleted_at: datetime | None
+    is_active: bool
 
     model_config = {"from_attributes": True}
 

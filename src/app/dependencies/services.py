@@ -11,6 +11,7 @@ from app.services.project_service import ProjectService
 from app.services.task_service import TaskService
 from app.services.notification_service import NotificationService
 from app.services.recurring_task_service import RecurringTaskService
+from app.services.user_service import UserService
 from app.services.reminder_service import ReminderService
 from app.services.external_collaborator_service import ExternalCollaboratorService
 from app.services.comment_service import CommentService
@@ -69,3 +70,7 @@ def get_chat_service(db: AsyncSession = Depends(get_db)) -> ChatService:
 
 def get_audit_service(db: AsyncSession = Depends(get_db)) -> AuditService:
     return AuditService(db)
+
+
+def get_user_service(db: AsyncSession = Depends(get_db)) -> UserService:
+    return UserService(db)

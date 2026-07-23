@@ -41,6 +41,7 @@ class UserRead(BaseModel):
     is_external: bool
     last_login_at: datetime | None
     profile_visibility: ProfileVisibility
+    deleted_at: datetime | None
 
     model_config = {"from_attributes": True}
 

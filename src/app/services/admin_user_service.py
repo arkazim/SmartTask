@@ -9,6 +9,8 @@ from app.services.jwt_token_service import TokenService
 from app.services.user_service import UserService
 from app.utils.exceptions import NotFoundError, ValidationError, ConflictError
 from app.utils.security import PasswordHasher
+from app.models.project import Project, ProjectMember
+from app.models.enums import ProjectMemberRole
 
 
 class AdminUserService:
@@ -22,9 +24,9 @@ class AdminUserService:
         self._audit_service = AuditService(db)
 
     async def list_users(
-        self, offset: int, limit: int, role: UserRole | None, status: UserStatus | None
+        self, offset: int, limit: int, role: UserRole | None, status: UserStatus | None, include_deleted: bool = False
     ) -> tuple[list[User], int]:
-        return await self._user_service.list_users(offset, limit, role, status)
+        return await self._user_service.list_users(offset, limit, role, status, include_deleted)
 
     async def get_user(self, user_id: int) -> User:
         user = await self._user_service.get_by_id(user_id)
@@ -38,7 +40,31 @@ class AdminUserService:
 
         user = await self.get_user(user_id)
         old_role = user.role
+
+        if old_role == UserRole.ADMIN and new_role != UserRole.ADMIN:
+            result = await self._user_service._db.execute(
+                select(Project).where(Project.owner_id == user_id, Project.deleted_at.is_(None))
+            )
+            if result.scalar_one_or_none():
+                raise ValidationError(
+                    "This user owns at least one project. Cannot change a project owner."
+                )
+
         updated_user = await self._user_service.update_role(user, new_role)
+        
+        if old_role == UserRole.ADMIN and new_role in (UserRole.MANAGER, UserRole.MEMBER):
+            new_project_role = ProjectMemberRole.COLLABORATOR if new_role == UserRole.MANAGER else ProjectMemberRole.VIEWER
+
+            result = await self._user_service._db.execute(
+                select(ProjectMember).where(
+                    ProjectMember.user_id == user_id, ProjectMember.project_role == ProjectMemberRole.ADMIN
+                )
+            )
+            memberships = result.scalars().all()
+            for membership in memberships:
+                membership.project_role = new_project_role
+            if memberships:
+                await self._user_service._db.commit()
 
         await self._audit_service.log(
             actor_user_id=admin.id,

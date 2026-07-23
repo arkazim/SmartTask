@@ -10,6 +10,8 @@ from app.models.user import User
 from app.schemas.task import AssignTaskRequest, TaskAssigneeRead, TaskCreate, TaskRead, TaskUpdate, UpdateAssigneeRoleRequest
 from app.services.task_service import TaskService
 from app.schemas.task import TaskHistoryRead, AddDependencyRequest, TaskDependencyRead
+from app.schemas.user import UserRead
+from app.dependencies.auth import get_current_user
 
 router = APIRouter()
 
@@ -18,8 +20,15 @@ router = APIRouter()
 async def list_tasks(
     project_id: int,
     task_service: TaskService = Depends(get_task_service),
-    _: User = Depends(RequireRole(UserRole.ADMIN, UserRole.MANAGER)),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
+    await RequireProjectMember().check(
+        project_id,
+        current_user,
+        db,
+    )
+    
     return await task_service.list_by_project(project_id)
 
 
@@ -88,12 +97,12 @@ async def restore_task(
 ):
     return await task_service.restore(task_id)
 
-# only admin or manager of that project can list assignees on a task
+# only admin or manager of that project or a member can list assignees on a task
 @router.get("/{task_id}/assignees", response_model=list[TaskAssigneeRead])
 async def list_assignees(
     task_id: int,
     task_service: TaskService = Depends(get_task_service),
-    _: User = Depends(require_task_project_manager),
+    _: User = Depends(require_task_project_member),
 ):
     return await task_service.list_assignees(task_id)
 
@@ -167,3 +176,13 @@ async def remove_dependency(
     _: User = Depends(require_task_project_manager),
 ):
     await task_service.remove_dependency(task_id, depends_on_task_id)
+
+
+@router.get("/{task_id}/available-users", response_model=list[UserRead])
+async def search_available_users(
+    task_id: int,
+    query: str,
+    task_service: TaskService = Depends(get_task_service),
+    _: User = Depends(require_task_project_manager),
+):
+    return await task_service.search_available_for_task(task_id, query)

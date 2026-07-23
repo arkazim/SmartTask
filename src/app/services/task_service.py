@@ -3,12 +3,14 @@ from datetime import datetime, timezone
 from fastapi import BackgroundTasks
 
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.constants import AuditActions
-from app.models.enums import TaskAssigneeRole, TaskStatus
+from app.models.enums import TaskAssigneeRole, TaskStatus, UserStatus
 from app.models.task import Task, TaskAssignee
 from app.services.audit_service import AuditService
+from app.models.user import User
 from app.services.project_service import ProjectService
 from app.services.user_service import UserService
 from app.utils.exceptions import ConflictError, NotFoundError, ValidationError
@@ -44,10 +46,24 @@ class TaskService:
 
     async def list_history(self, task_id: int) -> list[TaskHistory]:
         await self.get_by_id(task_id)
+
         result = await self._db.execute(
-            select(TaskHistory).where(TaskHistory.task_id == task_id).order_by(TaskHistory.changed_at.desc())
+            select(TaskHistory)
+            .options(selectinload(TaskHistory.changed_by_user))
+            .where(TaskHistory.task_id == task_id)
+            .order_by(TaskHistory.changed_at.desc())
         )
-        return list(result.scalars().all())
+
+        history = list(result.scalars().all())
+
+        for record in history:
+            record.user_name = (
+                record.changed_by_user.name
+                if record.changed_by_user
+                else None
+            )
+
+        return history
 
     async def list_by_project(self, project_id: int) -> list[Task]:
         await self._project_service.get_by_id(project_id)  # ensures project exists
@@ -138,8 +154,18 @@ class TaskService:
 
     async def list_assignees(self, task_id: int) -> list[TaskAssignee]:
         await self.get_by_id(task_id)
-        result = await self._db.execute(select(TaskAssignee).where(TaskAssignee.task_id == task_id))
-        return list(result.scalars().all())
+        result = await self._db.execute(
+            select(TaskAssignee)
+            .options(selectinload(TaskAssignee.user))
+            .where(TaskAssignee.task_id == task_id)
+        )
+
+        assignees = list(result.scalars().all())
+
+        for assignee in assignees:
+            assignee.user_name = assignee.user.name if assignee.user else None
+
+        return assignees
 
     async def assign_user(self, task_id: int, user_id: int, role: TaskAssigneeRole, assigned_by: int, background_tasks: BackgroundTasks) -> TaskAssignee:
         task = await self.get_by_id(task_id)
@@ -297,3 +323,27 @@ class TaskService:
             await self.notification_service.notify(
                 user_id=assignee.user_id, title=title, description=description, background_tasks=background_tasks
             )
+
+
+    async def search_available_for_task(self, task_id: int, query: str, limit: int = 20) -> list[User]:
+        task = await self.get_by_id(task_id)
+
+        assigned_subquery = (
+            select(TaskAssignee.user_id)
+            .where(TaskAssignee.task_id == task_id)
+        )
+
+        result = await self._db.execute(
+            select(User)
+            .join(ProjectMember, ProjectMember.user_id == User.id)
+            .where(
+                ProjectMember.project_id == task.project_id,
+                User.deleted_at.is_(None),
+                User.status == UserStatus.ACTIVE,
+                User.id.not_in(assigned_subquery),
+                User.name.ilike(f"%{query}%") | User.email.ilike(f"%{query}%"),
+            )
+            .limit(limit)
+        )
+
+        return list(result.scalars().all())

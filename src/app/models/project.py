@@ -48,7 +48,7 @@ class Project(Base, TimestampMixin, SoftDeleteMixin):
     )
 
 
-class ProjectMember(Base):
+class ProjectMember(Base, SoftDeleteMixin):
     __tablename__ = "project_members"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -61,3 +61,4 @@ class ProjectMember(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     project: Mapped["Project"] = relationship(back_populates="members")
+    user: Mapped["User"] = relationship(foreign_keys=[user_id], lazy="selectin")

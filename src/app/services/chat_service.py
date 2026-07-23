@@ -6,11 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User
 from app.models.chat import ProjectChatMessage
 from app.utils.exceptions import NotFoundError, PermissionDeniedError
+from app.services.user_service import UserService
 
 
 class ChatService:
     def __init__(self, db: AsyncSession):
         self._db = db
+        self.user_service = UserService(self._db)
 
     async def get_by_id(self, message_id: int) -> ProjectChatMessage:
         result = await self._db.execute(
@@ -51,7 +53,7 @@ class ChatService:
         await self._db.commit()
         await self._db.refresh(message)
 
-        author = await self._user_service.get_by_id(message.user_id) if message.user_id else None
+        author = await self.user_service.get_by_id(message.user_id) if message.user_id else None
         message.author_name = author.name if author else None
         return message
 
@@ -65,7 +67,7 @@ class ChatService:
         await self._db.commit()
         await self._db.refresh(message)
 
-        author = await self._user_service.get_by_id(message.user_id) if message.user_id else None
+        author = await self.user_service.get_by_id(message.user_id) if message.user_id else None
         message.author_name = author.name if author else None
         return message
 

@@ -10,6 +10,7 @@ from fastapi import BackgroundTasks
 from app.models.enums import ProjectMemberRole, ProjectStatus, UserRole
 from app.models.project import Project, ProjectMember
 from app.models.tags import Tag
+from app.models.user import User
 from app.services.category_service import CategoryService
 from app.services.tag_service import TagService
 from app.services.user_service import UserService
@@ -26,7 +27,7 @@ class ProjectService:
         self._tag_service = TagService(db)
         self._user_service = UserService(db)
         self._audit_service = AuditService(db)
-        self._notification_service = NotificationService()
+        self._notification_service = NotificationService(db)
 
     async def _get_tags(self, tag_ids: list[int]) -> list[Tag]:
         return await self._tag_service.get_by_ids(tag_ids)
@@ -42,22 +43,60 @@ class ProjectService:
             raise NotFoundError("Project not found")
         return project
 
-    async def list_all(self, offset: int, limit: int) -> tuple[list[Project], int]:
+    async def list_all(self, current_user: User, offset: int, limit: int) -> tuple[list[Project], int]:
+        if current_user.role == UserRole.ADMIN:
+            total = (
+                await self._db.execute(
+                    select(sa_func.count())
+                    .select_from(Project)
+                    .where(
+                        Project.deleted_at.is_(None),
+                        Project.status != ProjectStatus.ARCHIVED,
+                    )
+                )
+            ).scalar_one()
+
+            result = await self._db.execute(
+                select(Project)
+                .options(selectinload(Project.tags))
+                .where(
+                    Project.deleted_at.is_(None),
+                    Project.status != ProjectStatus.ARCHIVED,
+                )
+                .offset(offset)
+                .limit(limit)
+                .order_by(Project.id)
+            )
+
+            return list(result.scalars().all()), total
+        
         total = (
             await self._db.execute(
-                select(sa_func.count()).select_from(Project).where(Project.deleted_at.is_(None))
+                select(sa_func.count())
+                .select_from(Project)
+                .join(ProjectMember)
+                .where(
+                    ProjectMember.user_id == current_user.id,
+                    Project.deleted_at.is_(None),
+                    Project.status != ProjectStatus.ARCHIVED,
+                )
             )
         ).scalar_one()
         result = await self._db.execute(
             select(Project)
+            .join(ProjectMember)
             .options(selectinload(Project.tags))
-            .where(Project.deleted_at.is_(None), Project.status != ProjectStatus.ARCHIVED)
+            .where(
+                ProjectMember.user_id == current_user.id,
+                Project.deleted_at.is_(None),
+                Project.status != ProjectStatus.ARCHIVED,
+            )
             .offset(offset)
             .limit(limit)
             .order_by(Project.id)
         )
         return list(result.scalars().all()), total
-    
+            
     async def get_by_name(self, name: str) -> Project | None:
         result = await self._db.execute(
             select(Project).where(
@@ -210,20 +249,61 @@ class ProjectService:
         await self._audit_service.log(actor_user_id=actor_user_id, action=AuditActions.PROJECT_UNARCHIVED, target=project)
         return project
     
-    async def list_all_archived(self, offset: int, limit: int) -> tuple[list[Project], int]:
+    async def list_all_archived(self, current_user: User, offset: int, limit: int) -> tuple[list[Project], int]:
+
+        if current_user.role == UserRole.ADMIN:
+            total = (
+                await self._db.execute(
+                    select(sa_func.count())
+                    .select_from(Project)
+                    .where(
+                        Project.deleted_at.is_(None),
+                        Project.status == ProjectStatus.ARCHIVED,
+                    )
+                )
+            ).scalar_one()
+
+            result = await self._db.execute(
+                select(Project)
+                .options(selectinload(Project.tags))
+                .where(
+                    Project.deleted_at.is_(None),
+                    Project.status == ProjectStatus.ARCHIVED,
+                )
+                .offset(offset)
+                .limit(limit)
+                .order_by(Project.id)
+            )
+
+            return list(result.scalars().all()), total
+
         total = (
             await self._db.execute(
-                select(sa_func.count()).select_from(Project).where(Project.deleted_at.is_(None))
+                select(sa_func.count())
+                .select_from(Project)
+                .join(ProjectMember)
+                .where(
+                    ProjectMember.user_id == current_user.id,
+                    Project.deleted_at.is_(None),
+                    Project.status == ProjectStatus.ARCHIVED,
+                )
             )
         ).scalar_one()
+
         result = await self._db.execute(
             select(Project)
+            .join(ProjectMember)
             .options(selectinload(Project.tags))
-            .where(Project.deleted_at.is_(None), Project.status == ProjectStatus.ARCHIVED)
+            .where(
+                ProjectMember.user_id == current_user.id,
+                Project.deleted_at.is_(None),
+                Project.status == ProjectStatus.ARCHIVED,
+            )
+            .order_by(Project.id)
             .offset(offset)
             .limit(limit)
-            .order_by(Project.id)
         )
+
         return list(result.scalars().all()), total
 
     async def add_member(self, project_id: int, user_id: int, role: ProjectMemberRole, invited_by: int, background_tasks: BackgroundTasks) -> ProjectMember:
@@ -255,18 +335,21 @@ class ProjectService:
         self._db.add(member)
         await self._db.commit()
         await self._db.refresh(member)
+
+        member.user_name = user.name
+        member.is_active = member.deleted_at is None
         # audit log for added project member
         await self._audit_service.log(actor_user_id=invited_by, action=AuditActions.PROJECT_MEMBER_ADDED, target=member)
 
         await self._notification_service.notify(
-            user_id=user_id, title=f"Added to Project: {project.title}",
+            user_id=user_id, title=f"Added to Project: {project.name}",
             description=f"You were assigned as {role.value}", background_tasks=background_tasks,
         )
         return member
 
     async def remove_member(self, project_id: int, user_id: int) -> None:
         result = await self._db.execute(
-            select(ProjectMember).where(ProjectMember.project_id == project_id, ProjectMember.user_id == user_id)
+            select(ProjectMember).where(ProjectMember.project_id == project_id, ProjectMember.user_id == user_id, ProjectMember.deleted_at.is_(None))
         )
         member = result.scalar_one_or_none()
         if not member:
@@ -276,15 +359,47 @@ class ProjectService:
         if member.user_id == project.owner_id:
             raise ValidationError("Cannot remove the project owner from the project")
 
-        await self._db.delete(member)
+        member.deleted_at = datetime.now(timezone.utc)
         await self._db.commit()
         # audit log for removed project member -since we haven't refreshed the member, object still is in python memory and can be used for logging
         await self._audit_service.log(actor_user_id=member.invited_by, action=AuditActions.PROJECT_MEMBER_REMOVED, target=member)
 
     async def list_members(self, project_id: int) -> list[ProjectMember]:
         await self.get_by_id(project_id)
-        result = await self._db.execute(select(ProjectMember).where(ProjectMember.project_id == project_id))
-        return list(result.scalars().all())
+        result = await self._db.execute(
+            select(ProjectMember).options(selectinload(ProjectMember.user)).where(ProjectMember.project_id == project_id)
+        )
+        members = list(result.scalars().all())
+        for m in members:
+            m.user_name = m.user.name if m.user else None
+            m.is_active = m.deleted_at is None
+        return members
+    
+    async def restore_member(self, project_id: int, user_id: int) -> ProjectMember:
+        result = await self._db.execute(
+            select(ProjectMember).where(
+                ProjectMember.project_id == project_id, ProjectMember.user_id == user_id, ProjectMember.deleted_at.is_not(None)
+            )
+        )
+        member = result.scalar_one_or_none()
+        if not member:
+            raise NotFoundError("No removed member found with this user id for this project")
+
+        # Guard against restoring into a duplicate active membership (edge case: they were re-added after removal)
+        active_check = await self._db.execute(
+            select(ProjectMember).where(
+                ProjectMember.project_id == project_id, ProjectMember.user_id == user_id, ProjectMember.deleted_at.is_(None)
+            )
+        )
+        if active_check.scalar_one_or_none():
+            raise ConflictError("User already has an active membership on this project")
+
+        member.deleted_at = None
+        await self._db.commit()
+        await self._db.refresh(member)
+        member.user_name = member.user.name if member.user else None
+        member.is_active = member.deleted_at is None
+        return member
     
 
     async def update_member_role(self, project_id: int, user_id: int, role: ProjectMemberRole, actor_user_id: int) -> ProjectMember:
@@ -311,6 +426,8 @@ class ProjectService:
         member.project_role = role
         await self._db.commit()
         await self._db.refresh(member)
+
+        member.user_name = member.user.name if member.user else None
 
         # audit log
         await self._audit_service.log(actor_user_id=actor_user_id, action=AuditActions.PROJECT_MEMBER_UPDATED, target=member)

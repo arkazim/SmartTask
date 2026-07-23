@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     SMTP_FROM_NAME: str = "SmartTask"
     SMTP_USE_TLS: bool = True
 
+    # db Backup
+    DATABASE_SYNC_URL: str
+    BACKUP_S3_BUCKET: str
+    BACKUP_DIR: str = "/tmp/smarttask_backups"
+
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",

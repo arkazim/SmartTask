@@ -21,5 +21,6 @@ class CommentRead(BaseModel):
     body: str
     edited_at: datetime | None
     created_at: datetime
+    deleted_at: datetime | None
 
     model_config = {"from_attributes": True}
