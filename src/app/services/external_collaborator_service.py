@@ -1,5 +1,5 @@
 import secrets
-
+from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.constants import AuditActions
@@ -26,7 +26,7 @@ class ExternalCollaboratorService:
         self._email_service = EmailService()
         self._hasher = hasher
 
-    async def invite(self, name: str, email: str, project_id: int, invited_by: int, background_tasks) -> None:
+    async def invite(self, name: str, email: str, project_id: int, invited_by: int, background_tasks: BackgroundTasks) -> None:
         await self._project_service.get_by_id(project_id)  # ensures project exists
 
         existing_user = await self._user_service.get_by_email(email)

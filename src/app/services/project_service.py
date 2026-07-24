@@ -372,6 +372,7 @@ class ProjectService:
         members = list(result.scalars().all())
         for m in members:
             m.user_name = m.user.name if m.user else None
+            m.is_external = m.user.is_external if m.user else None
             m.is_active = m.deleted_at is None
         return members
     
@@ -418,16 +419,21 @@ class ProjectService:
         if role == ProjectMemberRole.OWNER:
             raise ConflictError("There can only be one owner of a project")
         
+        user = await self._user_service.get_by_id(user_id)
         if role == ProjectMemberRole.ADMIN:
-            user = await self._user_service.get_by_id(user_id)
             if user.role != UserRole.ADMIN:
                 raise ValidationError("Only users with the 'admin' role can be made a project admin")
+            
+        if user.is_external:
+            raise ConflictError("External collaborators can only view project")
 
         member.project_role = role
         await self._db.commit()
         await self._db.refresh(member)
 
         member.user_name = member.user.name if member.user else None
+        member.is_active = member.deleted_at is None
+
 
         # audit log
         await self._audit_service.log(actor_user_id=actor_user_id, action=AuditActions.PROJECT_MEMBER_UPDATED, target=member)

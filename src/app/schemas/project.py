@@ -59,6 +59,18 @@ class ProjectMemberRead(BaseModel):
 
     model_config = {"from_attributes": True}
 
+class ProjectMemberReadWithExternal(BaseModel):
+    id: int
+    user_id: int
+    user_name: str | None
+    project_role: ProjectMemberRole
+    is_external: bool | None
+    joined_at: datetime
+    deleted_at: datetime | None
+    is_active: bool
+
+    model_config = {"from_attributes": True}
+
 
 class UpdateMemberRoleRequest(BaseModel):
     project_role: ProjectMemberRole

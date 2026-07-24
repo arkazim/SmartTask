@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, BackgroundTasks
 from fastapi import status as http_status
 
 from app.dependencies.auth import get_current_user
@@ -51,8 +51,8 @@ async def update_privacy(
 
 
 @router.post("/forgot-password", response_model=MessageResponse)
-async def forgot_password(payload: ForgotPasswordRequest, profile_service: ProfileService = Depends(get_profile_service)):
-    await profile_service.forgot_password(payload.email)
+async def forgot_password(payload: ForgotPasswordRequest, background_tasks: BackgroundTasks, profile_service: ProfileService = Depends(get_profile_service)):
+    await profile_service.forgot_password(payload.email, background_tasks)
     return MessageResponse(message="If an account with that email exists, a reset code has been sent.")
 
 

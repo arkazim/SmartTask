@@ -39,6 +39,8 @@ class AdminUserService:
             raise ValidationError("You cannot change your own role")
 
         user = await self.get_user(user_id)
+        if user.is_external:
+            raise ConflictError("External Collaborators can only be members to a project")
         old_role = user.role
 
         if old_role == UserRole.ADMIN and new_role != UserRole.ADMIN:
