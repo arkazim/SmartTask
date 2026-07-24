@@ -6,7 +6,7 @@ from app.dependencies.roles import RequireRole, RequireProjectRole, RequireProje
 from app.dependencies.services import get_project_service
 from app.models.enums import UserRole, ProjectMemberRole
 from app.models.user import User
-from app.schemas.project import AddMemberRequest, ProjectCreate, ProjectMemberRead, ProjectRead, ProjectUpdate, UpdateMemberRoleRequest
+from app.schemas.project import AddMemberRequest, ProjectCreate, ProjectMemberRead, ProjectRead, ProjectUpdate, UpdateMemberRoleRequest, ProjectMemberReadWithExternal
 from app.services.project_service import ProjectService
 from app.schemas.user import UserRead
 from app.services.user_service import UserService
@@ -129,7 +129,7 @@ async def unarchive_project(
     return await project_service.unarchive(project_id, current_user.id)
 
 
-@router.get("/{project_id}/members", response_model=list[ProjectMemberRead])
+@router.get("/{project_id}/members", response_model=list[ProjectMemberReadWithExternal])
 async def list_members(
     project_id: int,
     project_service: ProjectService = Depends(get_project_service),

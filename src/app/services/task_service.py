@@ -173,6 +173,9 @@ class TaskService:
         user = await self._user_service.get_by_id(user_id)
         if not user:
             raise NotFoundError("User not found")
+        
+        if user.is_external:
+            raise ValidationError("External collaborators cannot be assigned to tasks")
 
         result = await self._db.execute(
             select(ProjectMember).where(ProjectMember.project_id == task.project_id, ProjectMember.user_id == user_id)
@@ -198,6 +201,15 @@ class TaskService:
         self._db.add(assignee)
         await self._db.commit()
         await self._db.refresh(assignee)
+
+        result = await self._db.execute(
+            select(TaskAssignee)
+            .options(selectinload(TaskAssignee.user))
+            .where(TaskAssignee.id == assignee.id)
+        )
+        assignee = result.scalar_one()
+
+        assignee.user_name = assignee.user.name if assignee.user else None
 
         await self._record_history(task_id, assigned_by, "assignment", None, f"{user_id}:{role.value}")
 
@@ -340,6 +352,7 @@ class TaskService:
                 ProjectMember.project_id == task.project_id,
                 User.deleted_at.is_(None),
                 User.status == UserStatus.ACTIVE,
+                User.is_external.is_(False),
                 User.id.not_in(assigned_subquery),
                 User.name.ilike(f"%{query}%") | User.email.ilike(f"%{query}%"),
             )
